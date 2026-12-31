@@ -111,6 +111,11 @@ import {
   resolveSolanaFeatureRuntimePolicy
 } from '@/core/chains/feature-runtime-policy'
 
+const VeylorBridge =
+  typeof __VEYLOR_TESTNET__ !== 'undefined' && __VEYLOR_TESTNET__ && __NETWORK_MODE__ === 'testnet'
+    ? lazy(() => import('./pages/VeylorBridge'))
+    : null
+
 const LedgerConnect = lazy(() =>
   import('./pages/hardware/LedgerConnect').then(module => ({
     default: module.LedgerConnect
@@ -308,6 +313,16 @@ function AppRoutes({ location }: { location: ReturnType<typeof useLocation> }) {
 
       <Route path="/view-seed-phrase" element={<ViewSeedPhrase />} />
       <Route path="/swap" element={<Swap />} />
+      {VeylorBridge && (
+        <Route
+          path="/veylor"
+          element={
+            <Suspense fallback={<RouteLoadingSkeleton title="Shielded bridge" variant="form" />}>
+              <VeylorBridge />
+            </Suspense>
+          }
+        />
+      )}
       <Route path="/approval" element={<Approval />} />
       <Route path="/evm-wallet-choice" element={<EvmWalletChoice />} />
     </Routes>

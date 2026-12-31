@@ -120,6 +120,22 @@ pnpm build:web
 pnpm build:docs
 ```
 
+### Veylor testnet integration
+
+This fork adds [Veylor](https://testnet.veylor.cash/) to an isolated testnet build. Swap shielded ZEC for confidential USDC (cUSDC) in either direction, send cUSDC to another BNB testnet wallet, or choose a public USDC payout. Noir reviews and signs the Zcash payment. Veylor handles quotes and settlement.
+
+The optional screen requires a separately supplied Veylor testnet client v1 and its quote service at `http://localhost:8788`. Neither is included in this repository. Keep the client outside the checkout. The build verifies the package against the [pinned digest](packages/extension/scripts/lib/veylor-testnet.ts). Normal wallet builds omit the integration.
+
+```bash
+VEYLOR_TESTNET_CLIENT=/absolute/path/to/veylor-client-v1 pnpm build:extension:testnet
+```
+
+Load `packages/extension/e2e-dist/testnet-build-check` in a fresh Chrome profile and open **Shielded bridge** from a software account with Zcash enabled on testnet. Use test funds only. Keep the browser profile and separate Veylor password. The Noir recovery phrase cannot restore the Veylor account.
+
+Veylor receives the quote details. BNB addresses and timing are public. A public USDC payout also discloses the amount.
+
+To check the wallet’s review and approval rules without a client, run `pnpm test --file swap/veylor-review.test.mjs`.
+
 ### Type Checking and Tests
 
 Build the SDK before checking the whole workspace so its example can resolve the generated declarations.

@@ -32,6 +32,7 @@ import { useHomeZcashTipProbe } from '../hooks/useHomeZcashTipProbe'
 import { ExtensionUpdateBanner } from '../components/shell/ExtensionUpdateBanner'
 import { HomeAdBanner } from '../components/shell/HomeAdBanner'
 import { TransportIntroSheet } from '../components/shell/TransportIntroSheet'
+import { veylorAddress } from '../services/veylor/account'
 import { WalletActionButton } from '@/popup/components/portfolio/WalletActionButton'
 import { WalletActionIcon } from '@/popup/components/portfolio/WalletActionIcon'
 import { InlineError } from '@/popup/components/common/InlineError'
@@ -405,6 +406,14 @@ export function Home({
     requestedAssetDomain === 'private' && !incognitoEnabled ? 'public' : requestedAssetDomain
   const walletMode = assetDomain === 'private' ? 'private' : 'public'
   const isShieldView = assetDomain === 'shield'
+  const showVeylor =
+    typeof __VEYLOR_TESTNET__ !== 'undefined' &&
+    __VEYLOR_TESTNET__ &&
+    __NETWORK_MODE__ === 'testnet' &&
+    !accountContextChanging &&
+    assetDomain !== 'private' &&
+    supportsZcash &&
+    Boolean(veylorAddress(currentNetwork, currentWallet, currentAccount))
   const migrationSource = isShieldView ? 'shielded' : 'transparent'
   const currentZcashBalance =
     currentWalletId && currentAccountId
@@ -979,7 +988,24 @@ export function Home({
             />
           </div>
 
-          <HomeAdBanner />
+          {showVeylor ? (
+            <Button
+              variant="secondary"
+              className="mb-4 h-auto w-full justify-start gap-3 rounded-xl bg-card px-4 py-3 text-left"
+              onClick={() => navigate.navigate('/veylor')}
+            >
+              <span className="text-primary">
+                <WalletActionIcon action="swap" />
+              </span>
+              <span className="flex flex-1 flex-col">
+                <span className="font-semibold">Shielded bridge</span>
+                <span className="text-xs text-muted">ZEC ↔ cUSDC · Veylor testnet</span>
+              </span>
+              <span aria-hidden="true">→</span>
+            </Button>
+          ) : (
+            <HomeAdBanner />
+          )}
 
           {/* Tabs */}
           <Tabs

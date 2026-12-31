@@ -5,6 +5,7 @@ import { crx, type CrxPlugin } from '@crxjs/vite-plugin'
 import zip from 'vite-plugin-zip-pack'
 import manifest from './manifest.config'
 import { providers } from './scripts/lib/transport-providers'
+import { veylorTestnetClient } from './scripts/lib/veylor-testnet'
 import path from 'path'
 import { mkdirSync, readFileSync, renameSync, watch, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -66,6 +67,17 @@ const bscTaskRpcUrls = resolveBscTaskRpcUrls(
 )
 const isExtensionDevServer = process.env.EXTENSION_DEV_SERVER === '1' && !isPlaywrightBuild
 const isLocalInstall = isLocalInstallBuild(process.env)
+const veylorClient = process.env.VEYLOR_TESTNET_CLIENT
+if (
+  veylorClient &&
+  (networkMode !== 'testnet' ||
+    buildChannel !== 'development' ||
+    isExtensionDevServer ||
+    isLocalInstall ||
+    isPlaywrightBuild)
+) {
+  throw new Error('Veylor requires an isolated testnet verification build')
+}
 const extensionUpdatesEnabled = buildChannel === 'production' || isPlaywrightBuild
 const e2eBuildProfile = process.env.E2E_BUILD_PROFILE ?? `${networkMode}-default`
 if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(e2eBuildProfile)) {
@@ -155,6 +167,7 @@ export default defineConfig({
     __PR_APP_ORIGIN__: JSON.stringify(prOrigins.app),
     __PR_WORKBENCH_ORIGIN__: JSON.stringify(prOrigins.workbench),
     __NETWORK_MODE__: JSON.stringify(networkMode),
+    __VEYLOR_TESTNET__: JSON.stringify(!!veylorClient),
     __DEBUG_LOGS__: JSON.stringify(debugLogsEnabled),
     __TRANSPORT_PROVIDERS__: providers.length ? JSON.stringify(providers) : 'undefined',
     __EXTENSION_UPDATES_ENABLED__: JSON.stringify(extensionUpdatesEnabled),
@@ -252,7 +265,8 @@ export default defineConfig({
         return renderedManifest
       }
     } as CrxPlugin,
-    ...(!isPlaywrightBuild && !isLocalInstall
+    ...(veylorClient ? [veylorTestnetClient(veylorClient)] : []),
+    ...(!veylorClient && !isPlaywrightBuild && !isLocalInstall
       ? [
           zip({
             inDir: buildOutDir,
