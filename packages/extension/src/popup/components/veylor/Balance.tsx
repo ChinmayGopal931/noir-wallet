@@ -12,13 +12,26 @@ export function Balance({
 }: {
   state: Portfolio
   disabled: boolean
-  reveal: () => Promise<void>
+  reveal: () => Promise<boolean>
 }) {
-  const [visible, setVisible] = useState(false)
+  const [display, setDisplay] = useState<'hidden' | 'pending' | 'shown'>('hidden')
+  const visible = display === 'shown' && state.balance !== null && !state.reading
+
+  async function toggleBalance() {
+    if (display !== 'hidden') {
+      setDisplay('hidden')
+      return
+    }
+    setDisplay('pending')
+    const ready = await reveal()
+    // A late decryption must not reveal a balance after the tab lost focus.
+    setDisplay(current => (current === 'pending' && ready ? 'shown' : 'hidden'))
+  }
+
   useEffect(() => {
-    if (!visible) return
-    const hide = () => setVisible(false)
-    const timer = setTimeout(hide, 30_000)
+    if (display === 'hidden') return
+    const hide = () => setDisplay('hidden')
+    const timer = visible ? setTimeout(hide, 30_000) : undefined
     window.addEventListener('blur', hide)
     document.addEventListener('visibilitychange', hide)
     return () => {
@@ -26,24 +39,19 @@ export function Balance({
       window.removeEventListener('blur', hide)
       document.removeEventListener('visibilitychange', hide)
     }
-  }, [visible])
+  }, [display, visible])
 
   return (
     <div className="space-y-1 rounded-xl bg-card px-4 py-2 text-sm">
       <DetailRow label="Encrypted cUSDC">
-        {visible && state.balance !== null && !state.reading && (
-          <AmountDisplay value={decimal(state.balance, 6)} />
-        )}
+        {visible && state.balance !== null && <AmountDisplay value={decimal(state.balance, 6)} />}
         <Button
           size="xs"
           variant="link"
-          disabled={!visible && (disabled || state.reading)}
-          onClick={() => {
-            setVisible(!visible)
-            if (!visible) void reveal()
-          }}
+          disabled={!visible && (disabled || state.reading || display === 'pending')}
+          onClick={toggleBalance}
         >
-          {visible ? 'Hide' : state.reading ? 'Decrypting…' : 'Reveal'}
+          {visible ? 'Hide' : state.reading || display === 'pending' ? 'Decrypting…' : 'Reveal'}
         </Button>
       </DetailRow>
       {state.plain !== null && state.plain > 0n && (

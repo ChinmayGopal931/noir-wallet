@@ -19,6 +19,7 @@ const messages: Record<string, string> = {
   'offer-expired': 'The offer expired. Request a new quote.',
   'still-bridging': 'Wait for the current swap to settle.',
   'still-sending': 'Wait for the current transfer to settle.',
+  balance: 'Could not read your cUSDC balance. Check the testnet connection and try again.',
   broadcast: 'Payment status unknown. Check wallet activity before trying again.',
   changed: 'The account or offer changed. Review a new quote.',
   disconnected: 'The Veylor client disconnected. Reopen the bridge.',
@@ -91,14 +92,16 @@ export function useVeylor(accountKey: string, home: string) {
 
   async function run(label: string, work: (client: VeylorSession) => Promise<void>) {
     const current = session.current
-    if (!current || working.current) return
+    if (!current || working.current) return false
     working.current = true
     setBusy(label)
     setError('')
     try {
       await work(current)
+      return current === session.current
     } catch (reason) {
       if (current === session.current) setError(previous => previous || messageFor(reason))
+      return false
     } finally {
       working.current = false
       setBusy('')
@@ -144,7 +147,14 @@ export function useVeylor(accountKey: string, home: string) {
         setRates(undefined)
         setRates(await client.rates())
       }),
-    reveal: () => run('Decrypting…', client => client.refresh()),
+    reveal: () =>
+      run('Decrypting…', async client => {
+        try {
+          await client.refresh()
+        } catch {
+          throw new Error('balance')
+        }
+      }),
     prepare: (work: (client: VeylorSession) => Promise<Review>) =>
       run('Preparing…', async client => setReview(await work(client)))
   }

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { buildAccountKey } from '@/core/wallet/account-scope'
+import { getFundingBalance } from '@/core/wallet/funding-balance'
 import { useWalletStore } from '@/store/wallet-store'
 import { PageHeader } from '../components/common/PageHeader'
 import { InlineError } from '../components/common/InlineError'
@@ -9,10 +10,11 @@ import { Activity } from '../components/veylor/Activity'
 import { Balance } from '../components/veylor/Balance'
 import { BridgeForm } from '../components/veylor/BridgeForm'
 import { VeylorReview } from '../components/veylor/Review'
+import { useActiveZcashBalance } from '../hooks/usePortfolioSnapshot'
 import { useVeylor } from '../hooks/useVeylor'
 import { veylorAddress } from '../services/veylor/account'
 import { hasActiveOperation } from '../services/veylor/activity'
-import { newDraft } from '../services/veylor/form'
+import { newDraft, previewDraft } from '../services/veylor/form'
 
 function Unlock({
   exists,
@@ -21,7 +23,7 @@ function Unlock({
 }: {
   exists: boolean
   busy: string
-  unlock: (password: string) => Promise<void>
+  unlock: ReturnType<typeof useVeylor>['unlock']
 }) {
   const [mismatch, setMismatch] = useState(false)
 
@@ -97,6 +99,11 @@ function Session({
   const [draft, setDraft] = useState(() => newDraft())
   const { portfolio, exists, busy, error, review } = bridge
   const active = portfolio && hasActiveOperation(portfolio)
+  const balance = useActiveZcashBalance()
+  const preview =
+    portfolio && !active && !review
+      ? previewDraft(draft, bridge.rates, portfolio, getFundingBalance(balance, 'shielded'))
+      : null
   return (
     <div className="page-container">
       <PageHeader
@@ -105,7 +112,7 @@ function Session({
         backDisabled={!!busy || !!review}
         rightContent={
           portfolio && !review ? (
-            <Button size="sm" variant="ghost" onClick={lock} disabled={!!busy}>
+            <Button size="sm" variant="ghost" onClick={lock}>
               Lock
             </Button>
           ) : null
@@ -123,8 +130,8 @@ function Session({
           }}
         />
       ) : (
-        <div className="page-content space-y-4">
-          {error && (
+        <div className="page-content space-y-3">
+          {error && !preview && (
             <InlineError message={error} onRetry={exists === undefined ? lock : undefined} />
           )}
           {portfolio ? (
@@ -141,19 +148,12 @@ function Session({
                 </Button>
               </div>
               <Balance state={portfolio} disabled={!!busy || !!active} reveal={bridge.reveal} />
-              {active ? (
+              {preview ? (
+                <BridgeForm draft={draft} onChange={setDraft} preview={preview} disabled={!!busy} />
+              ) : (
                 <p className="text-sm text-muted">
                   Keep this view open while Veylor settles your transaction.
                 </p>
-              ) : (
-                <BridgeForm
-                  draft={draft}
-                  onChange={setDraft}
-                  portfolio={portfolio}
-                  busy={busy}
-                  rates={bridge.rates}
-                  prepare={bridge.prepare}
-                />
               )}
               <Activity portfolio={portfolio} />
               <p className="text-xs text-muted">
@@ -167,6 +167,20 @@ function Session({
             !error && <p role="status">Connecting to Veylor…</p>
           )}
         </div>
+      )}
+      {preview && (
+        <footer className="page-footer space-y-2">
+          {(error || preview.error) && <InlineError message={error || preview.error} />}
+          <Button
+            size="wallet"
+            className="w-full"
+            isLoading={!!busy}
+            disabled={!preview.valid}
+            onClick={() => void bridge.prepare(preview.review)}
+          >
+            {busy || (draft.mode === 'send' ? 'Review transfer' : 'Review bridge')}
+          </Button>
+        </footer>
       )}
     </div>
   )

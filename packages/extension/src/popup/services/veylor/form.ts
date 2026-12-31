@@ -81,6 +81,7 @@ export function previewDraft(
   }
 
   return {
+    available: available.available,
     decimals,
     unit,
     limits,

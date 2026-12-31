@@ -1,10 +1,6 @@
 import { Icon } from '@iconify/react'
-import { getFundingBalance } from '@/core/wallet/funding-balance'
 import { formatBaseUnitDecimalAmount as decimal } from '@/lib/number-format'
-import { useActiveZcashBalance } from '../../hooks/usePortfolioSnapshot'
-import type { useVeylor } from '../../hooks/useVeylor'
-import { newDraft, previewDraft, type Draft } from '../../services/veylor/form'
-import type { Portfolio } from '../../services/veylor/types'
+import { newDraft, type previewDraft, type Draft } from '../../services/veylor/form'
 import { AmountDisplay } from '../common/AmountDisplay'
 import { PageTabsList, PageTabsTrigger } from '../common/PageTabs'
 import { AmountInput } from '../ui/amount-input'
@@ -19,29 +15,18 @@ const choices = [
   ['plain', 'Public USDC']
 ] as const
 
-type Props = Pick<ReturnType<typeof useVeylor>, 'rates' | 'busy' | 'prepare'> & {
-  portfolio: Portfolio
+interface Props {
+  preview: ReturnType<typeof previewDraft>
   draft: Draft
+  disabled: boolean
   onChange: (draft: Draft) => void
 }
 
-export function BridgeForm({ rates, busy, portfolio, prepare, draft, onChange }: Props) {
-  const balance = useActiveZcashBalance()
-  const available = getFundingBalance(balance, 'shielded')
+export function BridgeForm({ preview, disabled, draft, onChange }: Props) {
   const { mode, target, input, address } = draft
   const sell = mode === 'sell'
   const send = mode === 'send'
-  const {
-    decimals,
-    unit,
-    limits,
-    estimate,
-    valid,
-    needsRecipient,
-    invalidRecipient,
-    error,
-    review
-  } = previewDraft(draft, rates, portfolio, available)
+  const { available, decimals, unit, limits, estimate, needsRecipient, invalidRecipient } = preview
   return (
     <div className="space-y-3">
       <Tabs
@@ -49,16 +34,16 @@ export function BridgeForm({ rates, busy, portfolio, prepare, draft, onChange }:
         onValueChange={tab => onChange(newDraft(tab === 'send' ? 'send' : 'sell'))}
       >
         <PageTabsList aria-label="Veylor actions">
-          <PageTabsTrigger disabled={!!busy} value="bridge">
+          <PageTabsTrigger disabled={disabled} value="bridge">
             Bridge
           </PageTabsTrigger>
-          <PageTabsTrigger disabled={!!busy} value="send">
+          <PageTabsTrigger disabled={disabled} value="send">
             Send cUSDC
           </PageTabsTrigger>
         </PageTabsList>
       </Tabs>
       <div className="space-y-1">
-        <label className="block space-y-2 rounded-xl bg-card p-4">
+        <label className="block space-y-2 rounded-xl bg-card px-4 py-3">
           <span className="flex justify-between text-xs text-muted">
             You send <span>{sell ? 'Shielded Zcash' : 'BNB testnet'}</span>
           </span>
@@ -68,17 +53,17 @@ export function BridgeForm({ rates, busy, portfolio, prepare, draft, onChange }:
               onValueChange={input => onChange({ ...draft, input })}
               decimals={decimals}
               maxLength={24}
-              disabled={!!busy}
+              disabled={disabled}
               placeholder="0.00"
               autoComplete="off"
               aria-label={`Amount in ${unit}`}
-              className="w-full min-w-0 rounded bg-transparent text-2xl font-medium tabular-nums focus-visible:outline-primary"
+              className="w-full min-w-0 rounded bg-transparent text-2xl font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             />
             <span className="font-medium">{unit}</span>
           </span>
           {sell && (
             <span className="block text-xs text-muted">
-              Available <AmountDisplay value={available.available} symbol="ZEC" />
+              Available <AmountDisplay value={available} symbol="ZEC" />
             </span>
           )}
           {!send && (
@@ -97,13 +82,13 @@ export function BridgeForm({ rates, busy, portfolio, prepare, draft, onChange }:
                 variant="secondary"
                 className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background"
                 aria-label="Reverse bridge direction"
-                disabled={!!busy}
+                disabled={disabled}
                 onClick={() => onChange(newDraft(sell ? 'buy' : 'sell'))}
               >
                 <Icon icon="lucide:arrow-down-up" aria-hidden="true" />
               </Button>
             </div>
-            <div className="rounded-xl bg-card p-4">
+            <div className="rounded-xl bg-card px-4 py-3">
               <div className="flex justify-between text-xs text-muted">
                 Estimated receipt <span>{sell ? 'BNB testnet' : 'Shielded Zcash'}</span>
               </div>
@@ -116,7 +101,7 @@ export function BridgeForm({ rates, busy, portfolio, prepare, draft, onChange }:
         )}
       </div>
       {mode !== 'buy' && (
-        <fieldset className="space-y-2" disabled={!!busy}>
+        <fieldset className="space-y-2" disabled={disabled}>
           <legend className="text-xs text-muted">Deliver to</legend>
           <div className="flex flex-wrap gap-1">
             {choices.map(([value, label]) =>
@@ -158,20 +143,6 @@ export function BridgeForm({ rates, busy, portfolio, prepare, draft, onChange }:
           )}
         </fieldset>
       )}
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
-      <Button
-        size="wallet"
-        className="w-full"
-        isLoading={!!busy}
-        disabled={!valid}
-        onClick={() => void prepare(review)}
-      >
-        {busy || (send ? 'Review transfer' : 'Review bridge')}
-      </Button>
     </div>
   )
 }
